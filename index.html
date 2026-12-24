@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JHH盤點數量系統</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Inter 與繁體中文字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 載入動畫 */
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin-slow 1s linear infinite;
+    }
+
+    /* 自訂按鈕按壓回饋 */
+    .btn-active:active {
+      transform: scale(0.98);
+      filter: brightness(0.92);
+    }
+
+    /* 圖片標記點樣式 */
+    .marker-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .marker-dot:hover {
+      transform: translate(-50%, -50%) scale(1.25);
+      z-index: 30;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-4">
+
+  <!-- 手機螢幕比例置中卡片式外框 -->
+  <main class="w-full max-w-[420px] bg-white border-2 border-black shadow-xl rounded-lg p-3 sm:p-4 flex flex-col gap-3">
+
+    <!-- 1. 頂部標題欄：深藍色背景 (#2F5597)，白色置中粗體文字 -->
+    <header class="w-full bg-[#2F5597] rounded-md py-4 px-3 text-center shadow-sm">
+      <h1 class="text-white text-2xl font-bold tracking-wide select-none">
+        JHH盤點數量系統
+      </h1>
+    </header>
+
+    <!-- 2. 第一個區塊標題：黑色文字「盤點內容」 -->
+    <section class="flex flex-col gap-2 mt-1">
+      <h2 class="text-black text-lg font-bold tracking-wide">
+        盤點內容
+      </h2>
+
+      <!-- 按鈕列（左右並排，等寬） -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- 隱藏的檔案輸入：開啟相簿 / 檔案選擇器 -->
+        <input
+          type="file"
+          id="uploadInput"
+          accept="image/*"
+          class="hidden"
+        />
+        <!-- 隱藏的檔案輸入：啟動手機後置相機 -->
+        <input
+          type="file"
+          id="cameraInput"
+          accept="image/*"
+          capture="environment"
+          class="hidden"
+        />
+
+        <!-- 左側按鈕：橘棕色背景 (#C55A11)「上傳照片」 -->
+        <button
+          id="uploadBtn"
+          type="button"
+          class="btn-active w-full bg-[#C55A11] hover:bg-[#b04f0e] text-white text-lg font-semibold py-3 px-2 rounded-md border border-black/40 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>上傳照片</span>
+        </button>
+
+        <!-- 右側按鈕：綠色背景 (#548235)「手機拍照」 -->
+        <button
+          id="cameraBtn"
+          type="button"
+          class="btn-active w-full bg-[#548235] hover:bg-[#49722d] text-white text-lg font-semibold py-3 px-2 rounded-md border border-black/40 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>手機拍照</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 照片顯示區：較大的矩形細灰邊框區域 -->
+    <section class="flex flex-col gap-1.5">
+      <div id="imageContainer" class="w-full h-72 sm:h-80 border border-gray-400 rounded-md bg-gray-50 flex items-center justify-center overflow-hidden relative p-1 select-none">
+        <!-- 未上傳時的預設文字 -->
+        <span id="photoPlaceholder" class="text-gray-500 text-xl font-medium tracking-wider select-none">
+          顯示照片
+        </span>
+
+        <!-- 包裹圖片與標記層的相對定位容器，確保標記座標與圖片 1:1 對齊 -->
+        <div id="photoWrapper" class="hidden relative inline-flex items-center justify-center max-w-full max-h-full">
+          <!-- 上傳或拍照後顯示的圖片 -->
+          <img
+            id="previewImage"
+            alt="盤點照片預覽"
+            class="max-w-full max-h-[280px] sm:max-h-[310px] w-auto h-auto object-contain rounded block cursor-crosshair"
+            draggable="false"
+          />
+          <!-- 標記點覆蓋層 -->
+          <div id="markerOverlay" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+      </div>
+
+      <!-- 精確分析與校對工具列（分析完成或上傳後顯示） -->
+      <div id="toolbar" class="hidden flex-wrap items-center justify-between gap-1.5 bg-gray-100 border border-gray-300 rounded-md px-2 py-1.5 text-xs">
+        <div class="flex items-center gap-1.5">
+          <button
+            id="toggleMarkersBtn"
+            type="button"
+            class="btn-active bg-white border border-gray-400 text-gray-800 font-semibold px-2 py-1 rounded shadow-xs cursor-pointer hover:bg-gray-50"
+          >
+            隱藏標記
+          </button>
+          <button
+            id="modeBtn"
+            type="button"
+            class="btn-active bg-[#2F5597] text-white font-semibold px-2 py-1 rounded shadow-xs cursor-pointer hover:bg-[#24447a]"
+            title="切換手動校對模式"
+          >
+            點圖補算 (+)
+          </button>
+        </div>
+        <div class="text-gray-600 font-medium" id="hintText">
+          點圖可新增 / 點紅點可刪除
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 第二個區塊標題：黑色文字「數量說明」 -->
+    <section class="flex flex-col gap-1.5 mt-1">
+      <div class="flex items-center justify-between">
+        <h2 class="text-black text-lg font-bold tracking-wide">
+          數量說明
+        </h2>
+        <!-- 複製結果小按鈕（有結果時顯示） -->
+        <button
+          id="copyBtn"
+          type="button"
+          class="hidden text-xs font-medium text-[#2F5597] hover:underline px-2 py-1 rounded bg-blue-50 cursor-pointer"
+        >
+          複製結果
+        </button>
+      </div>
+
+      <!-- 數量說明欄：最下方的矩形細灰邊框區域 -->
+      <div
+        id="resultBox"
+        class="w-full min-h-[120px] max-h-[280px] overflow-y-auto border border-gray-400 rounded-md bg-white p-3 text-gray-800 text-sm sm:text-base leading-relaxed"
+      >
+        <p class="text-gray-400 text-center mt-8 select-none">
+          請先上傳照片或使用手機拍照以開始盤點
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // 取得 DOM 元素
+    const uploadBtn = document.getElementById('uploadBtn');
+    const cameraBtn = document.getElementById('cameraBtn');
+    const uploadInput = document.getElementById('uploadInput');
+    const cameraInput = document.getElementById('cameraInput');
+    const photoPlaceholder = document.getElementById('photoPlaceholder');
+    const photoWrapper = document.getElementById('photoWrapper');
+    const previewImage = document.getElementById('previewImage');
+    const markerOverlay = document.getElementById('markerOverlay');
+    const toolbar = document.getElementById('toolbar');
+    const toggleMarkersBtn = document.getElementById('toggleMarkersBtn');
+    const modeBtn = document.getElementById('modeBtn');
+    const resultBox = document.getElementById('resultBox');
+    const copyBtn = document.getElementById('copyBtn');
+
+    // 暫存最近一次分析的純文字結果（供複製使用）與圖片資料（供重試使用）
+    let latestPlainTextResult = '';
+    let lastImageData = null;
+
+    // 精確標記點資料與狀態
+    // 每個物件格式: { id: number, label: string, x: number (0-100%), y: number (0-100%) }
+    let detectedMarkers = [];
+    let nextMarkerId = 1;
+    let showMarkers = true;
+    let editMode = true; // true: 點擊圖片新增標記, 點擊標記刪除
+    let analysisNote = '';
+
+    // Gemini API 設定（執行環境會自動注入 apiKey）
+    const apiKey = "";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    // 綁定按鈕點擊事件
+    uploadBtn.addEventListener('click', () => {
+      uploadInput.value = ''; // 允許重複選擇同一張檔案
+      uploadInput.click();
+    });
+
+    cameraBtn.addEventListener('click', () => {
+      cameraInput.value = '';
+      cameraInput.click();
+    });
+
+    // 監聽檔案選擇事件
+    uploadInput.addEventListener('change', (e) => handleFileSelect(e.target.files?.[0]));
+    cameraInput.addEventListener('change', (e) => handleFileSelect(e.target.files?.[0]));
+
+    // 工具列事件：顯示/隱藏標記
+    toggleMarkersBtn.addEventListener('click', () => {
+      showMarkers = !showMarkers;
+      toggleMarkersBtn.textContent = showMarkers ? '隱藏標記' : '顯示標記';
+      markerOverlay.style.display = showMarkers ? 'block' : 'none';
+    });
+
+    // 工具列事件：切換點圖補算模式
+    modeBtn.addEventListener('click', () => {
+      editMode = !editMode;
+      if (editMode) {
+        modeBtn.className = 'btn-active bg-[#2F5597] text-white font-semibold px-2 py-1 rounded shadow-xs cursor-pointer hover:bg-[#24447a]';
+        modeBtn.textContent = '點圖補算 (+)';
+        previewImage.classList.add('cursor-crosshair');
+      } else {
+        modeBtn.className = 'btn-active bg-white border border-gray-400 text-gray-700 font-semibold px-2 py-1 rounded shadow-xs cursor-pointer hover:bg-gray-50';
+        modeBtn.textContent = '瀏覽模式';
+        previewImage.classList.remove('cursor-crosshair');
+      }
+      renderMarkers();
+    });
+
+    // 點擊圖片手動新增標記（補算漏掉的物品）
+    previewImage.addEventListener('click', (e) => {
+      if (!editMode || !lastImageData) return;
+      const rect = previewImage.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+      // 沿用目前數量最多的物品名稱，若無則稱「手動補算物品」
+      const defaultLabel = getDominantLabel() || '物品';
+      detectedMarkers.push({
+        id: nextMarkerId++,
+        label: defaultLabel,
+        x: Math.max(2, Math.min(98, x)),
+        y: Math.max(2, Math.min(98, y)),
+      });
+
+      if (!showMarkers) {
+        showMarkers = true;
+        toggleMarkersBtn.textContent = '隱藏標記';
+        markerOverlay.style.display = 'block';
+      }
+
+      renderMarkers();
+      updateSummaryFromMarkers();
+    });
+
+    // 複製結果按鈕（使用 document.execCommand 確保相容 iFrame）
+    copyBtn.addEventListener('click', () => {
+      if (!latestPlainTextResult) return;
+      const textarea = document.createElement('textarea');
+      textarea.value = latestPlainTextResult;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        const originalText = copyBtn.textContent;
+        copyBtn.textContent = '已複製！';
+        setTimeout(() => {
+          copyBtn.textContent = originalText;
+        }, 1800);
+      } catch (err) {
+        console.warn('複製失敗:', err);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    });
+
+    /**
+     * 處理使用者選擇或拍攝的圖片檔案
+     * @param {File|undefined} file 圖片檔案
+     */
+    async function handleFileSelect(file) {
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        renderError('選擇的檔案不是有效的圖片格式，請重新上傳照片。', false);
+        return;
+      }
+
+      try {
+        // 讀取檔案並轉為 Data URL 以顯示預覽，同時取得 base64 供 API 使用
+        const dataUrl = await readFileAsDataURL(file);
+        const mimeType = file.type || 'image/jpeg';
+        const base64Data = dataUrl.split(',')[1];
+
+        // 顯示圖片預覽
+        previewImage.src = dataUrl;
+        photoWrapper.classList.remove('hidden');
+        photoPlaceholder.classList.add('hidden');
+        toolbar.classList.remove('hidden');
+        toolbar.classList.add('flex');
+
+        // 清空舊標記
+        detectedMarkers = [];
+        nextMarkerId = 1;
+        analysisNote = '';
+        renderMarkers();
+
+        // 儲存資料供重試使用
+        lastImageData = { base64Data, mimeType };
+
+        // 呼叫 Gemini API 進行精確座標盤點
+        await analyzeImageInventory(base64Data, mimeType);
+      } catch (err) {
+        renderError('讀取照片時發生錯誤，請重新嘗試。', false);
+      }
+    }
+
+    /**
+     * 取得目前標記中最常見的物品名稱
+     * @returns {string}
+     */
+    function getDominantLabel() {
+      if (detectedMarkers.length === 0) return '';
+      const counts = {};
+      detectedMarkers.forEach((m) => {
+        counts[m.label] = (counts[m.label] || 0) + 1;
+      });
+      return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    /**
+     * 在照片覆蓋層上繪製所有編號標記點
+     */
+    function renderMarkers() {
+      markerOverlay.innerHTML = '';
+      if (!showMarkers) return;
+
+      detectedMarkers.forEach((marker, index) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'marker-dot w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-red-600/90 text-white text-[10px] sm:text-xs font-bold flex items-center justify-center border border-white shadow-md pointer-events-auto cursor-pointer';
+        dot.style.left = `${marker.x}%`;
+        dot.style.top = `${marker.y}%`;
+        dot.textContent = index + 1;
+        dot.title = `${marker.label} #${index + 1}（點擊可刪除此標記）`;
+
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!editMode) return;
+          detectedMarkers = detectedMarkers.filter((m) => m.id !== marker.id);
+          renderMarkers();
+          updateSummaryFromMarkers();
+        });
+
+        markerOverlay.appendChild(dot);
+      });
+    }
+
+    /**
+     * 根據目前的標記點陣列即時計算各類物品數量與總數，並更新文字與 UI
+     */
+    function updateSummaryFromMarkers() {
+      const counts = {};
+      detectedMarkers.forEach((m) => {
+        const name = (m.label || '物品').trim();
+        counts[name] = (counts[name] || 0) + 1;
+      });
+
+      const total = detectedMarkers.length;
+      const lines = [];
+      Object.entries(counts).forEach(([name, count]) => {
+        lines.push(`${name}：${count} 個`);
+      });
+
+      if (lines.length === 0) {
+        lines.push('目前無標記物品');
+      }
+      lines.push(`盤點總數：${total} 個`);
+      if (analysisNote) {
+        lines.push(`備註：${analysisNote}`);
+      }
+
+      latestPlainTextResult = lines.join('\n');
+      copyBtn.classList.remove('hidden');
+
+      let html = '<div class="space-y-1.5 text-gray-800">';
+      if (Object.keys(counts).length > 0) {
+        html += '<ul class="list-disc list-inside space-y-0.5">';
+        Object.entries(counts).forEach(([name, count]) => {
+          html += `<li><span class="font-medium">${escapeHtml(name)}</span>：<strong class="text-[#2F5597]">${count}</strong> 個</li>`;
+        });
+        html += '</ul>';
+      } else {
+        html += '<p class="text-gray-500">目前無標記物品，您可以點擊照片手動補算。</p>';
+      }
+
+      html += `<div class="pt-1.5 border-t border-gray-200 font-bold text-black text-base">盤點總數：<span class="text-red-600">${total}</span> 個</div>`;
+
+      if (analysisNote) {
+        html += `<p class="text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-200 mt-1">${escapeHtml(analysisNote)}</p>`;
+      }
+      html += '</div>';
+
+      resultBox.innerHTML = html;
+    }
+
+    /**
+     * 呼叫 Gemini API 進行精確物件座標定位與盤點（使用 JSON Schema + temperature: 0）
+     * @param {string} base64Data 圖片 Base64 編碼
+     * @param {string} mimeType 圖片 MIME 類型
+     */
+    async function analyzeImageInventory(base64Data, mimeType) {
+      renderLoading();
+
+      const promptText = `你是一位高精準度的工業與倉庫視覺盤點專家。請執行「逐一掃描定位計數」任務：
+1. 請由上到下、由左到右仔細掃描整張照片，不要遺漏角落、邊緣或重疊的物品。
+2. 針對照片中每一個獨立可見的相同物品，輸出其精確的邊界框 box_2d，格式為 [ymin, xmin, ymax, xmax]（座標範圍為 0 到 1000 的整數）。
+3. 絕不可將多個物品合併為一個框，每一個獨立物品都必須有一筆獨立的紀錄。
+4. label 請使用簡短的繁體中文物品名稱（相同種類請使用完全一致的名稱）。
+5. note 請用繁體中文簡短說明是否有遮擋、反光或難以辨識之處。`;
+
+      const payload = {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType: mimeType,
+                  data: base64Data,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              items: {
+                type: 'ARRAY',
+                description: '照片中每個獨立偵測到的物品清單',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    label: {
+                      type: 'STRING',
+                      description: '物品的繁體中文名稱',
+                    },
+                    box_2d: {
+                      type: 'ARRAY',
+                      description: '正規化座標 [ymin, xmin, ymax, xmax]，範圍 0 到 1000',
+                      items: { type: 'INTEGER' },
+                    },
+                  },
+                  required: ['label', 'box_2d'],
+                },
+              },
+              note: {
+                type: 'STRING',
+                description: '簡短的盤點說明或遮擋備註（繁體中文）',
+              },
+            },
+            required: ['items'],
+          },
+        },
+      };
+
+      try {
+        const result = await fetchWithBackoff(payload);
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (!rawJson) {
+          throw new Error('Empty response');
+        }
+
+        const parsed = JSON.parse(rawJson);
+        const items = Array.isArray(parsed.items) ? parsed.items : [];
+        analysisNote = parsed.note || '';
+
+        detectedMarkers = [];
+        nextMarkerId = 1;
+
+        items.forEach((item) => {
+          const box = item.box_2d;
+          if (Array.isArray(box) && box.length === 4) {
+            const [ymin, xmin, ymax, xmax] = box;
+            // 計算邊界框中心點並轉換為百分比座標 (0-100%)
+            const cx = ((xmin + xmax) / 2) / 10;
+            const cy = ((ymin + ymax) / 2) / 10;
+            detectedMarkers.push({
+              id: nextMarkerId++,
+              label: (item.label || '物品').trim(),
+              x: Math.max(1, Math.min(99, cx)),
+              y: Math.max(1, Math.min(99, cy)),
+            });
+          }
+        });
+
+        showMarkers = true;
+        toggleMarkersBtn.textContent = '隱藏標記';
+        markerOverlay.style.display = 'block';
+
+        renderMarkers();
+        updateSummaryFromMarkers();
+      } catch (err) {
+        renderError('盤點分析失敗，請確認網路連線正常後再試一次。', true);
+      }
+    }
+
+    /**
+     * 將 AI 回傳的文字安全地渲染到結果欄位
+     * @param {string} rawText
+     */
+    function renderFormattedResult(rawText) {
+      const safeText = escapeHtml(rawText)
+        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-black">$1</strong>')
+        .replace(/\n/g, '<br />');
+
+      resultBox.innerHTML = `<div class="space-y-1 text-gray-800 whitespace-pre-wrap">${safeText}</div>`;
+    }
+
+    /**
+     * HTML 逸出函式防止 XSS
+     * @param {string} str
+     * @returns {string}
+     */
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * 將檔案讀取為 Data URL
+     * @param {File} file
+     * @returns {Promise<string>}
+     */
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('File reading failed'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /**
+     * 顯示載入中狀態於數量說明欄
+     */
+    function renderLoading() {
+      copyBtn.classList.add('hidden');
+      resultBox.innerHTML = `
+        <div class="flex flex-col items-center justify-center py-6 gap-2 text-[#2F5597]">
+          <svg class="w-7 h-7 spinner" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span class="text-sm font-medium">正在精確掃描並計算物品數量...</span>
+        </div>
+      `;
+    }
+
+    /**
+     * 顯示錯誤訊息與可選的重試按鈕
+     * @param {string} message 錯誤訊息
+     * @param {boolean} showRetry 是否顯示重試按鈕
+     */
+    function renderError(message, showRetry) {
+      copyBtn.classList.add('hidden');
+      const retryHtml = showRetry && lastImageData
+        ? `<button type="button" id="retryBtn" class="mt-2 bg-[#2F5597] hover:bg-[#24447a] text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm cursor-pointer">重新分析</button>`
+        : '';
+
+      resultBox.innerHTML = `
+        <div class="flex flex-col items-center justify-center py-4 text-center gap-1">
+          <p class="text-red-600 text-sm font-medium">${escapeHtml(message)}</p>
+          ${retryHtml}
+        </div>
+      `;
+
+      const retryBtn = document.getElementById('retryBtn');
+      if (retryBtn && lastImageData) {
+        retryBtn.addEventListener('click', () => {
+          analyzeImageInventory(lastImageData.base64Data, lastImageData.mimeType);
+        });
+      }
+    }
+
+    /**
+     * 帶有指數退避重試機制的 API 請求函式
+     * @param {object} payload API 請求內容
+     * @param {number} maxRetries 最大重試次數
+     * @returns {Promise<object>}
+     */
+    async function fetchWithBackoff(payload, maxRetries = 3) {
+      let attempt = 0;
+      while (attempt < maxRetries) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          return await response.json();
+        } catch (err) {
+          attempt++;
+          if (attempt >= maxRetries) {
+            throw err;
+          }
+          const delay = Math.pow(2, attempt - 1) * 1000;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+    }
+  </script>
+</body>
+</html>
